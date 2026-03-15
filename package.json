@@ -1,0 +1,16 @@
+{
+  "name": "scorra-root",
+  "version": "1.0.0",
+  "description": "Root configuration for SCORRA platform",
+  "scripts": {
+    "install-backend": "npm install --prefix SCOORA-build/backend",
+    "install-client": "npm install --prefix SCOORA-build/client",
+    "install-all": "npm run install-backend && npm run install-client",
+    "dev-backend": "npm run dev --prefix SCOORA-build/backend",
+    "dev-client": "npm run dev --prefix SCOORA-build/client",
+    "dev": "concurrently \"npm run dev-backend\" \"npm run dev-client\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
