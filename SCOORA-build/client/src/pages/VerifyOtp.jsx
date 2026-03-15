@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import api from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 
 export default function VerifyOtp() {
@@ -9,6 +10,9 @@ export default function VerifyOtp() {
   const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(60);
   const inputs = useRef([]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { toast, ToastContainer } = useToast();
   const { user, updateUser } = useAuth();
   const { email: stateEmail, next = '/', mode = 'verify' } = location.state || {};
   const email = stateEmail || user?.email;
