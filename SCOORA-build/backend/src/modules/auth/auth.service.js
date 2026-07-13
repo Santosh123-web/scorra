@@ -220,7 +220,7 @@ const refresh = async ({ refreshToken }) => {
   catch { throw new AppError('Invalid refresh token', 401); }
 
   const { rows } = await db.query(
-    'SELECT * FROM refresh_tokens WHERE token=$1 AND user_id=$2 AND expires_at>NOW()',
+    'SELECT * FROM refresh_tokens WHERE token=$1 AND user_id=$2 AND expires_at>CURRENT_TIMESTAMP',
     [refreshToken, decoded.userId]
   );
   if (rows.length === 0) throw new AppError('Refresh token expired or revoked', 401);

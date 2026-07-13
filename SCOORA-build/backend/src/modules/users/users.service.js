@@ -8,19 +8,36 @@ const getProfile = async (username, currentUserId = null) => {
         `SELECT u.id, u.email, u.username, u.full_name, u.role, u.avatar_url, u.cover_url, u.bio,
             u.location, u.website, u.is_verified, u.profile_completion,
             u.follower_count, u.following_count, u.post_count, u.created_at,
-            CASE WHEN u.role = 'athlete' THEN row_to_json(ap.*) END AS athlete_profile,
-            CASE WHEN u.role = 'coach' THEN row_to_json(cp.*) END AS coach_profile,
-            CASE WHEN u.role = 'sponsor' THEN row_to_json(sp.*) END AS sponsor_profile
+            (SELECT json_object(
+                'id', ap.id, 'sport_category', ap.sport_category, 'position', ap.position, 
+                'team', ap.team, 'achievements', ap.achievements, 'performance_stats', ap.performance_stats,
+                'height', ap.height, 'weight', ap.weight
+            ) FROM athlete_profiles ap WHERE ap.user_id = u.id) AS athlete_profile,
+            (SELECT json_object(
+                'id', cp.id, 'sport_category', cp.sport_category, 'experience_years', cp.experience_years,
+                'specialization', cp.specialization, 'certifications', cp.certifications,
+                'coaching_philosophy', cp.coaching_philosophy
+            ) FROM coach_profiles cp WHERE cp.user_id = u.id) AS coach_profile,
+            (SELECT json_object(
+                'id', sp.id, 'company_name', sp.company_name, 'industry', sp.industry,
+                'brand_description', sp.brand_description, 'website', sp.website, 'budget_range', sp.budget_range
+            ) FROM sponsor_profiles sp WHERE sp.user_id = u.id) AS sponsor_profile
      FROM users u
-     LEFT JOIN athlete_profiles ap ON u.id = ap.user_id AND u.role = 'athlete'
-     LEFT JOIN coach_profiles cp ON u.id = cp.user_id AND u.role = 'coach'
-     LEFT JOIN sponsor_profiles sp ON u.id = sp.user_id AND u.role = 'sponsor'
      WHERE u.username = $1`,
         [username]
     );
     if (rows.length === 0) throw new AppError('User not found', 404);
 
     const profile = rows[0];
+    // Filter profiles based on role and parse JSON strings
+    if (profile.role !== 'athlete') profile.athlete_profile = null;
+    else if (typeof profile.athlete_profile === 'string') profile.athlete_profile = JSON.parse(profile.athlete_profile);
+    
+    if (profile.role !== 'coach') profile.coach_profile = null;
+    else if (typeof profile.coach_profile === 'string') profile.coach_profile = JSON.parse(profile.coach_profile);
+    
+    if (profile.role !== 'sponsor') profile.sponsor_profile = null;
+    else if (typeof profile.sponsor_profile === 'string') profile.sponsor_profile = JSON.parse(profile.sponsor_profile);
 
     if (currentUserId) {
         const follow = await db.query(
@@ -145,8 +162,8 @@ const unfollowUser = async (followerId, followingId) => {
         [followerId, followingId]
     );
     if (rowCount > 0) {
-        await db.query('UPDATE users SET following_count = GREATEST(following_count - 1, 0) WHERE id = $1', [followerId]);
-        await db.query('UPDATE users SET follower_count = GREATEST(follower_count - 1, 0) WHERE id = $1', [followingId]);
+        await db.query('UPDATE users SET following_count = MAX(following_count - 1, 0) WHERE id = $1', [followerId]);
+        await db.query('UPDATE users SET follower_count = MAX(follower_count - 1, 0) WHERE id = $1', [followingId]);
     }
     return { message: 'Unfollowed successfully' };
 };
@@ -178,7 +195,7 @@ const getFollowing = async (userId, page = 1, limit = 20) => {
 const searchUsers = async (query, role, page = 1, limit = 20) => {
     const offset = (page - 1) * limit;
     let sql = `SELECT id, username, full_name, avatar_url, role, is_verified, bio
-             FROM users WHERE (username ILIKE $1 OR full_name ILIKE $1)`;
+             FROM users WHERE (username LIKE $1 OR full_name LIKE $1)`;
     const params = [`%${query}%`];
 
     if (role) {

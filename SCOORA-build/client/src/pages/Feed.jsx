@@ -31,7 +31,10 @@ export default function Feed() {
       if (pg === 1) setPosts(data);
       else setPosts(prev => [...prev, ...data]);
       setHasMore(data.length === 10);
-    } catch {}
+    } catch (err) {
+      console.error('Failed to fetch posts:', err);
+      setHasMore(false); // Stop trying if it fails
+    }
     setLoading(false);
   }, [loading]);
 

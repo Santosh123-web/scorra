@@ -28,20 +28,25 @@ const createPost = async (userId, { content, post_type = 'text', media = [] }) =
 const getPostById = async (postId, currentUserId = null) => {
   const { rows } = await db.query(
     `SELECT p.*, u.username, u.full_name, u.avatar_url, u.is_verified, u.role,
-       CASE WHEN l.id IS NOT NULL THEN true ELSE false END AS is_liked,
-       CASE WHEN s.id IS NOT NULL THEN true ELSE false END AS is_saved,
-       COALESCE(json_agg(pm.*) FILTER (WHERE pm.id IS NOT NULL), '[]') AS media
+       CASE WHEN l.id IS NOT NULL THEN 1 ELSE 0 END AS is_liked,
+       CASE WHEN s.id IS NOT NULL THEN 1 ELSE 0 END AS is_saved,
+       (SELECT json_group_array(json_object(
+          'id', pm.id, 
+          'media_url', pm.media_url, 
+          'media_type', pm.media_type, 
+          'sort_order', pm.sort_order
+        )) FROM post_media pm WHERE pm.post_id = p.id) AS media
      FROM posts p
      JOIN users u ON p.user_id = u.id
      LEFT JOIN likes l ON l.post_id = p.id AND l.user_id = $2
      LEFT JOIN saves s ON s.post_id = p.id AND s.user_id = $2
-     LEFT JOIN post_media pm ON pm.post_id = p.id
-     WHERE p.id = $1 AND p.is_hidden = false
-     GROUP BY p.id, u.id, l.id, s.id`,
+     WHERE p.id = $1 AND p.is_hidden = 0`,
     [postId, currentUserId]
   );
   if (rows.length === 0) throw new AppError('Post not found', 404);
-  return rows[0];
+  const post = rows[0];
+  if (typeof post.media === 'string') post.media = JSON.parse(post.media);
+  return post;
 };
 
 // ── Get Feed ──────────────────────────────────────────────────
@@ -49,22 +54,25 @@ const getFeed = async (userId, page = 1, limit = 20) => {
   const offset = (page - 1) * limit;
   const { rows } = await db.query(
     `SELECT p.*, u.username, u.full_name, u.avatar_url, u.is_verified, u.role,
-       CASE WHEN l.id IS NOT NULL THEN true ELSE false END AS is_liked,
-       CASE WHEN s.id IS NOT NULL THEN true ELSE false END AS is_saved,
-       COALESCE(json_agg(pm.* ORDER BY pm.sort_order) FILTER (WHERE pm.id IS NOT NULL), '[]') AS media
+       CASE WHEN l.id IS NOT NULL THEN 1 ELSE 0 END AS is_liked,
+       CASE WHEN s.id IS NOT NULL THEN 1 ELSE 0 END AS is_saved,
+       (SELECT json_group_array(json_object(
+          'id', pm.id, 
+          'media_url', pm.media_url, 
+          'media_type', pm.media_type, 
+          'sort_order', pm.sort_order
+        )) FROM post_media pm WHERE pm.post_id = p.id) AS media
      FROM posts p
      JOIN users u ON p.user_id = u.id
      LEFT JOIN likes l ON l.post_id = p.id AND l.user_id = $1
      LEFT JOIN saves s ON s.post_id = p.id AND s.user_id = $1
-     LEFT JOIN post_media pm ON pm.post_id = p.id
      WHERE (p.user_id = $1 OR p.user_id IN (SELECT following_id FROM followers WHERE follower_id = $1))
-       AND p.is_hidden = false
-     GROUP BY p.id, u.id, l.id, s.id
+       AND p.is_hidden = 0
      ORDER BY p.created_at DESC
      LIMIT $2 OFFSET $3`,
     [userId, limit, offset]
   );
-  return rows;
+  return rows.map(r => ({ ...r, media: typeof r.media === 'string' ? JSON.parse(r.media) : (r.media || []) }));
 };
 
 // ── Explore Posts ─────────────────────────────────────────────
@@ -72,19 +80,22 @@ const getExplorePosts = async (userId, page = 1, limit = 20) => {
   const offset = (page - 1) * limit;
   const { rows } = await db.query(
     `SELECT p.*, u.username, u.full_name, u.avatar_url, u.is_verified, u.role,
-       CASE WHEN l.id IS NOT NULL THEN true ELSE false END AS is_liked,
-       COALESCE(json_agg(pm.* ORDER BY pm.sort_order) FILTER (WHERE pm.id IS NOT NULL), '[]') AS media
+       CASE WHEN l.id IS NOT NULL THEN 1 ELSE 0 END AS is_liked,
+       (SELECT json_group_array(json_object(
+          'id', pm.id, 
+          'media_url', pm.media_url, 
+          'media_type', pm.media_type, 
+          'sort_order', pm.sort_order
+        )) FROM post_media pm WHERE pm.post_id = p.id) AS media
      FROM posts p
      JOIN users u ON p.user_id = u.id
      LEFT JOIN likes l ON l.post_id = p.id AND l.user_id = $1
-     LEFT JOIN post_media pm ON pm.post_id = p.id
-     WHERE p.is_hidden = false
-     GROUP BY p.id, u.id, l.id
+     WHERE p.is_hidden = 0
      ORDER BY p.like_count DESC, p.created_at DESC
      LIMIT $2 OFFSET $3`,
     [userId, limit, offset]
   );
-  return rows;
+  return rows.map(r => ({ ...r, media: typeof r.media === 'string' ? JSON.parse(r.media) : (r.media || []) }));
 };
 
 // ── Like / Unlike ─────────────────────────────────────────────
@@ -92,7 +103,7 @@ const toggleLike = async (userId, postId) => {
   const existing = await db.query('SELECT id FROM likes WHERE user_id=$1 AND post_id=$2', [userId, postId]);
   if (existing.rows.length > 0) {
     await db.query('DELETE FROM likes WHERE user_id=$1 AND post_id=$2', [userId, postId]);
-    await db.query('UPDATE posts SET like_count=GREATEST(like_count-1,0) WHERE id=$1', [postId]);
+    await db.query('UPDATE posts SET like_count=MAX(like_count-1,0) WHERE id=$1', [postId]);
     return { liked: false };
   }
   await db.query('INSERT INTO likes (user_id, post_id) VALUES ($1,$2)', [userId, postId]);
@@ -114,7 +125,7 @@ const toggleSave = async (userId, postId) => {
   const existing = await db.query('SELECT id FROM saves WHERE user_id=$1 AND post_id=$2', [userId, postId]);
   if (existing.rows.length > 0) {
     await db.query('DELETE FROM saves WHERE user_id=$1 AND post_id=$2', [userId, postId]);
-    await db.query('UPDATE posts SET save_count=GREATEST(save_count-1,0) WHERE id=$1', [postId]);
+    await db.query('UPDATE posts SET save_count=MAX(save_count-1,0) WHERE id=$1', [postId]);
     return { saved: false };
   }
   await db.query('INSERT INTO saves (user_id, post_id) VALUES ($1,$2)', [userId, postId]);
@@ -157,7 +168,7 @@ const addComment = async (userId, postId, { content, parent_id = null }) => {
 const deletePost = async (userId, postId) => {
   const { rowCount } = await db.query('DELETE FROM posts WHERE id=$1 AND user_id=$2', [postId, userId]);
   if (rowCount === 0) throw new AppError('Post not found or unauthorized', 404);
-  await db.query('UPDATE users SET post_count=GREATEST(post_count-1,0) WHERE id=$1', [userId]);
+  await db.query('UPDATE users SET post_count=MAX(post_count-1,0) WHERE id=$1', [userId]);
   return { message: 'Post deleted' };
 };
 
@@ -166,18 +177,22 @@ const getUserPosts = async (userId, currentUserId, page = 1, limit = 20) => {
   const offset = (page - 1) * limit;
   const { rows } = await db.query(
     `SELECT p.*, u.username, u.full_name, u.avatar_url, u.is_verified, u.role,
-       CASE WHEN l.id IS NOT NULL THEN true ELSE false END AS is_liked,
-       COALESCE(json_agg(pm.* ORDER BY pm.sort_order) FILTER (WHERE pm.id IS NOT NULL), '[]') AS media
+       CASE WHEN l.id IS NOT NULL THEN 1 ELSE 0 END AS is_liked,
+       (SELECT json_group_array(json_object(
+          'id', pm.id, 
+          'media_url', pm.media_url, 
+          'media_type', pm.media_type, 
+          'sort_order', pm.sort_order
+        )) FROM post_media pm WHERE pm.post_id = p.id) AS media
      FROM posts p
      JOIN users u ON p.user_id = u.id
      LEFT JOIN likes l ON l.post_id=p.id AND l.user_id=$2
-     LEFT JOIN post_media pm ON pm.post_id=p.id
-     WHERE p.user_id=$1 AND p.is_hidden=false
-     GROUP BY p.id, u.id, l.id
+     WHERE p.user_id=$1 AND p.is_hidden=0
      ORDER BY p.created_at DESC LIMIT $3 OFFSET $4`,
     [userId, currentUserId, limit, offset]
   );
-  return rows;
+  return rows.map(r => ({ ...r, media: typeof r.media === 'string' ? JSON.parse(r.media) : (r.media || []) }));
 };
+
 
 module.exports = { createPost, getPostById, getFeed, getExplorePosts, toggleLike, toggleSave, getComments, addComment, deletePost, getUserPosts };

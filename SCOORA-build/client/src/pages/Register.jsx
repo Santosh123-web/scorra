@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Phone, Calendar, Trophy, Eye, EyeOff, Zap, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Mail, Lock, User, Calendar, Trophy, Eye, EyeOff, Zap, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 
@@ -17,8 +17,8 @@ const SPORTS = ['Football','Basketball','Tennis','Cricket','Swimming','Athletics
 export default function Register() {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
-    role: '', full_name: '', username: '', email: '', password: '',
-    phone: '', date_of_birth: '', sport_category: '',
+    full_name: '', username: '', email: '', password: '',
+    date_of_birth: '', sport_category: '',
   });
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -130,13 +130,6 @@ export default function Register() {
                 <div className="input-group">
                   <Mail size={15} className="input-icon" />
                   <input type="email" placeholder="you@example.com" value={form.email} onChange={e => set('email', e.target.value)} />
-                </div>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Phone</label>
-                <div className="input-group">
-                  <Phone size={15} className="input-icon" />
-                  <input placeholder="+1 234 567 8900" value={form.phone} onChange={e => set('phone', e.target.value)} />
                 </div>
               </div>
               <div className="form-group">

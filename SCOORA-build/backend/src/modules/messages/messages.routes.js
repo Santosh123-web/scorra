@@ -13,7 +13,7 @@ router.post('/conversations', authenticate, async (req, res, next) => {
     );
     if (existing.rows.length > 0) return res.json(existing.rows[0]);
     const { rows } = await db.query(
-      'INSERT INTO conversations (participant_one, participant_two) VALUES ($1,$2) RETURNING *', [a, b]
+      'INSERT INTO conversations (participant_one, participant_two) VALUES ($1,$2) RETURNING id, participant_one, participant_two, created_at', [a, b]
     );
     res.status(201).json(rows[0]);
   } catch(e){next(e);}
@@ -32,7 +32,7 @@ router.get('/conversations', authenticate, async (req, res, next) => {
        JOIN users u2 ON c.participant_two = u2.id
        LEFT JOIN messages m ON m.id = c.last_message_id
        WHERE c.participant_one=$1 OR c.participant_two=$1
-       ORDER BY c.last_message_at DESC NULLS LAST`,
+       ORDER BY c.last_message_at DESC`,
       [req.user.id]
     );
     res.json(rows);
@@ -58,11 +58,11 @@ router.post('/conversations/:id/messages', authenticate, async (req, res, next) 
     const { content } = req.body;
     const { rows } = await db.query(
       `INSERT INTO messages (conversation_id, sender_id, content) VALUES ($1,$2,$3)
-       RETURNING *, (SELECT username FROM users WHERE id=$2) AS username`,
+       RETURNING id, conversation_id, sender_id, content, created_at, (SELECT username FROM users WHERE id=$2) AS username`,
       [req.params.id, req.user.id, content]
     );
     await db.query(
-      'UPDATE conversations SET last_message_id=$1, last_message_at=NOW() WHERE id=$2',
+      'UPDATE conversations SET last_message_id=$1, last_message_at=CURRENT_TIMESTAMP WHERE id=$2',
       [rows[0].id, req.params.id]
     );
     const io = req.app.get('io');

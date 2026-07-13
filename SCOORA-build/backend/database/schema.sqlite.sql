@@ -116,6 +116,46 @@ CREATE TABLE IF NOT EXISTS posts (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Post Media
+CREATE TABLE IF NOT EXISTS post_media (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    media_url TEXT NOT NULL,
+    media_type TEXT NOT NULL DEFAULT 'image',
+    sort_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Likes
+CREATE TABLE IF NOT EXISTS likes (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, post_id)
+);
+
+-- Saves
+CREATE TABLE IF NOT EXISTS saves (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, post_id)
+);
+
+-- Comments
+CREATE TABLE IF NOT EXISTS comments (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    parent_id TEXT REFERENCES comments(id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
 -- Conversations
 CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
