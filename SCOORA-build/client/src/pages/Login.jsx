@@ -8,8 +8,13 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const navigate = useNavigate();
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (user) navigate('/', { replace: true });
+  }, [user, navigate]);
   const { toast, ToastContainer } = useToast();
   const containerRef = useRef(null);
   const formRef = useRef(null);
@@ -30,10 +35,17 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      await login(form.email, form.password);
-      navigate('/');
+      const res = await login(form.email, form.password);
+      if (res?.redirect) navigate(res.redirect);
+      else navigate('/');
     } catch (err) {
-      toast(err.response?.data?.error || 'Login failed', 'error');
+      const msg = err.response?.data?.error || 'Login failed';
+      if (err.response?.status === 403 || msg.toLowerCase().includes('verify')) {
+        toast('Please verify your email. We resent the code.', 'warning');
+        navigate('/verify-otp', { state: { email: form.email, next: '/' } });
+      } else {
+        toast(msg, 'error');
+      }
     } finally { setLoading(false); }
   };
 
@@ -74,7 +86,7 @@ export default function Login() {
               <div className="input-group">
                 <Mail size={16} className="input-icon" />
                 <input type="email" placeholder="you@example.com" value={form.email}
-                  onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
+                  onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required autoComplete="email" />
               </div>
             </div>
 
@@ -83,7 +95,7 @@ export default function Login() {
               <div className="input-group" style={{ position: 'relative' }}>
                 <Lock size={16} className="input-icon" />
                 <input type={show ? 'text' : 'password'} placeholder="••••••••" value={form.password}
-                  onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required style={{ paddingRight: 44 }} />
+                  onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required style={{ paddingRight: 44 }} autoComplete="current-password" />
                 <button type="button" onClick={() => setShow(s => !s)} style={{
                   position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
                   color: 'var(--text-3)', padding: 4,

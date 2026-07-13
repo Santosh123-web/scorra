@@ -1,6 +1,7 @@
 const db = require('../../config/database');
 const redis = require('../../config/redis');
 const { AppError } = require('../../middleware/errorHandler.middleware');
+const { sendOtpEmail, generateOtp, hashOtp } = require('../auth/otp.util');
 
 // ── Get Profile ───────────────────────────────────────────────
 const getProfile = async (username, currentUserId = null) => {
@@ -11,7 +12,7 @@ const getProfile = async (username, currentUserId = null) => {
             (SELECT json_object(
                 'id', ap.id, 'sport_category', ap.sport_category, 'position', ap.position, 
                 'team', ap.team, 'achievements', ap.achievements, 'performance_stats', ap.performance_stats,
-                'height', ap.height, 'weight', ap.weight
+                'height', ap.height, 'weight', ap.weight, 'date_of_birth', ap.date_of_birth, 'career_start', ap.career_start
             ) FROM athlete_profiles ap WHERE ap.user_id = u.id) AS athlete_profile,
             (SELECT json_object(
                 'id', cp.id, 'sport_category', cp.sport_category, 'experience_years', cp.experience_years,
@@ -70,12 +71,13 @@ const updateProfile = async (userId, role, data) => {
        sport_category = COALESCE($1, sport_category), position = COALESCE($2, position),
        team = COALESCE($3, team), achievements = COALESCE($4, achievements),
        performance_stats = COALESCE($5, performance_stats),
-       height = COALESCE($6, height), weight = COALESCE($7, weight)
-       WHERE user_id = $8`,
+       height = COALESCE($6, height), weight = COALESCE($7, weight),
+       date_of_birth = COALESCE($8, date_of_birth), career_start = COALESCE($9, career_start)
+       WHERE user_id = $10`,
             [a.sport_category, a.position, a.team,
             a.achievements ? JSON.stringify(a.achievements) : null,
             a.performance_stats ? JSON.stringify(a.performance_stats) : null,
-            a.height, a.weight, userId]
+            a.height, a.weight, a.date_of_birth, a.career_start, userId]
         );
     } else if (role === 'coach' && data.coach) {
         const c = data.coach;
@@ -222,8 +224,63 @@ const getSuggestions = async (userId, limit = 10) => {
     return rows;
 };
 
+// ── Settings ────────────────────────────────────────────────────────────────
+const ensureSettingsRow = async (userId) => {
+    await db.query(
+        `INSERT INTO user_settings (id, user_id)
+         VALUES (lower(hex(randomblob(16))), $1) ON CONFLICT(user_id) DO NOTHING`,
+        [userId]
+    );
+};
+
+const getSettings = async (userId) => {
+    await ensureSettingsRow(userId);
+    const { rows } = await db.query(
+        `SELECT notification_email, notification_push, notification_sms, privacy_profile, privacy_messages
+         FROM user_settings WHERE user_id = $1`,
+        [userId]
+    );
+    return rows[0];
+};
+
+const updateSettings = async (userId, payload) => {
+    await ensureSettingsRow(userId);
+    const { notification_email, notification_push, notification_sms, privacy_profile, privacy_messages } = payload;
+    await db.query(
+        `UPDATE user_settings
+         SET notification_email = COALESCE($1, notification_email),
+             notification_push = COALESCE($2, notification_push),
+             notification_sms = COALESCE($3, notification_sms),
+             privacy_profile = COALESCE($4, privacy_profile),
+             privacy_messages = COALESCE($5, privacy_messages),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE user_id = $6`,
+        [notification_email, notification_push, notification_sms, privacy_profile, privacy_messages, userId]
+    );
+    return getSettings(userId);
+};
+
+const changeEmail = async (userId, newEmail) => {
+    const email = newEmail.trim().toLowerCase();
+    const exists = await db.query('SELECT id FROM users WHERE LOWER(email)=LOWER($1)', [email]);
+    if (exists.rows.length > 0) throw new AppError('Email already in use', 400);
+
+    const otp = generateOtp();
+    const otpHash = await hashOtp(otp);
+    const otpExpires = new Date(Date.now() + 5 * 60 * 1000);
+
+    await db.query(
+        'UPDATE users SET email=$1, is_email_verified=false, otp_code=$2, otp_expires_at=$3 WHERE id=$4',
+        [email, otpHash, otpExpires, userId]
+    );
+    await db.query('DELETE FROM refresh_tokens WHERE user_id=$1', [userId]);
+    await sendOtpEmail(email, otp, 'Verify your new email');
+    return { message: 'Email updated. Please verify with the OTP sent to your new address.' };
+};
+
 module.exports = {
     getProfile, updateProfile, completeOnboarding,
     followUser, unfollowUser, getFollowers, getFollowing,
     searchUsers, getSuggestions, updateProfileCompletion,
+    getSettings, updateSettings, changeEmail,
 };

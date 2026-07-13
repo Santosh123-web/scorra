@@ -14,7 +14,7 @@ const getExplore = async (req, res, next) => {
   try { res.json(await postsService.getExplorePosts(req.user.id, +req.query.page||1, +req.query.limit||20)); } catch(e){next(e);}
 };
 const getPost = async (req, res, next) => {
-  try { res.json(await postsService.getPostById(req.params.id, req.user?.id)); } catch(e){next(e);}
+  try { res.json(await postsService.getPostById(req.params.id, req.user?.id || null)); } catch(e){next(e);}
 };
 const toggleLike = async (req, res, next) => {
   try { res.json(await postsService.toggleLike(req.user.id, req.params.id)); } catch(e){next(e);}
@@ -31,8 +31,12 @@ const addComment = async (req, res, next) => {
 const deletePost = async (req, res, next) => {
   try { res.json(await postsService.deletePost(req.user.id, req.params.id)); } catch(e){next(e);}
 };
+const updatePost = async (req, res, next) => {
+  try { res.json(await postsService.updatePost(req.user.id, req.params.id, req.body)); } catch(e){next(e);}
+};
 const getUserPosts = async (req, res, next) => {
-  try { res.json(await postsService.getUserPosts(req.params.userId, req.user.id, +req.query.page||1)); } catch(e){next(e);}
+  try { res.json(await postsService.getUserPosts(req.params.userId, req.user?.id || null, +req.query.page||1)); } 
+  catch(e){ console.error('GET_USER_POSTS_ERROR:', e); next(e); }
 };
 
-module.exports = { createPost, getFeed, getExplore, getPost, toggleLike, toggleSave, getComments, addComment, deletePost, getUserPosts };
+module.exports = { createPost, getFeed, getExplore, getPost, toggleLike, toggleSave, getComments, addComment, updatePost, deletePost, getUserPosts };

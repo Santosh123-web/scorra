@@ -13,7 +13,7 @@ export default function VerifyOtp() {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast, ToastContainer } = useToast();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, verifyEmail } = useAuth();
   const { email: stateEmail, next = '/', mode = 'verify' } = location.state || {};
   const email = stateEmail || user?.email;
 
@@ -56,16 +56,16 @@ export default function VerifyOtp() {
     if (code.length < 6) return;
     setLoading(true);
     try {
-      const endpoint = mode === 'reset' ? '/auth/reset-password' : '/auth/verify-otp';
-      const body = mode === 'reset'
-        ? { email, otp: code, newPassword: location.state.newPassword }
-        : { email, otp: code };
-      await api.post(endpoint, body);
-      if (mode !== 'reset') {
-        updateUser({ is_email_verified: true });
+      if (mode === 'reset') {
+        await api.post('/auth/reset-password', { email, otp: code, newPassword: location.state.newPassword });
+        toast('Password reset! Please log in.', 'success');
+        setTimeout(() => navigate('/login'), 1000);
+        return;
       }
-      toast(mode === 'reset' ? 'Password reset! Please log in.' : 'Email verified!', 'success');
-      setTimeout(() => navigate(mode === 'reset' ? '/login' : next), 1000);
+      const res = await verifyEmail(email, code);
+      updateUser({ ...res.user, is_email_verified: true });
+      toast('Email verified!', 'success');
+      setTimeout(() => navigate(next || '/'), 800);
     } catch (err) {
       toast(err.response?.data?.error || 'Invalid OTP', 'error');
       setOtp(['', '', '', '', '', '']);

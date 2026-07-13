@@ -23,10 +23,6 @@ const PrivateRoute = ({ children }) => {
   );
   if (!user) return <Navigate to="/login" />;
   
-  // Redirect unverified users (handles both 1/0 and true/false)
-  const isVerified = user.is_email_verified === true || user.is_email_verified === 1 || user.is_email_verified === '1';
-  if (!isVerified) return <Navigate to="/verify-otp" />;
-  
   return children;
 };
 

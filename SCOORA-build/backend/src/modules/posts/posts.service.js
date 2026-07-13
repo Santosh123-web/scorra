@@ -164,6 +164,16 @@ const addComment = async (userId, postId, { content, parent_id = null }) => {
   return rows[0];
 };
 
+// ── Update Post ───────────────────────────────────────────────
+const updatePost = async (userId, postId, { content }) => {
+  const { rowCount } = await db.query(
+    'UPDATE posts SET content=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2 AND user_id=$3',
+    [content, postId, userId]
+  );
+  if (rowCount === 0) throw new AppError('Post not found or unauthorized', 404);
+  return getPostById(postId, userId);
+};
+
 // ── Delete Post ───────────────────────────────────────────────
 const deletePost = async (userId, postId) => {
   const { rowCount } = await db.query('DELETE FROM posts WHERE id=$1 AND user_id=$2', [postId, userId]);
@@ -195,4 +205,4 @@ const getUserPosts = async (userId, currentUserId, page = 1, limit = 20) => {
 };
 
 
-module.exports = { createPost, getPostById, getFeed, getExplorePosts, toggleLike, toggleSave, getComments, addComment, deletePost, getUserPosts };
+module.exports = { createPost, getPostById, getFeed, getExplorePosts, toggleLike, toggleSave, getComments, addComment, updatePost, deletePost, getUserPosts };

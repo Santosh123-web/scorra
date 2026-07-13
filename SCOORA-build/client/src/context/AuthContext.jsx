@@ -24,23 +24,30 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('scorra_active', id || '');
   };
 
+  const saveSession = (user, accessToken, refreshToken) => {
+    const newAccount = { user, accessToken, refreshToken };
+    const updated = [...accounts.filter(a => a.user?.id !== user.id), newAccount];
+    setAccounts(updated);
+    setActiveId(user.id);
+    persist(updated, user.id);
+    return newAccount;
+  };
+
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
-    const newAccount = { user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken };
-    const updated = [...accounts.filter(a => a.user?.id !== data.user.id), newAccount];
-    setAccounts(updated);
-    setActiveId(data.user.id);
-    persist(updated, data.user.id);
+    if (data.user && data.accessToken) saveSession(data.user, data.accessToken, data.refreshToken);
     return data;
   };
 
   const register = async (userData) => {
+    // Registration now requires OTP verification; do not save session yet
     const { data } = await api.post('/auth/register', userData);
-    const newAccount = { user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken };
-    const updated = [...accounts.filter(a => a.user?.id !== data.user.id), newAccount];
-    setAccounts(updated);
-    setActiveId(data.user.id);
-    persist(updated, data.user.id);
+    return data;
+  };
+
+  const verifyEmail = async (email, otp) => {
+    const { data } = await api.post('/auth/verify-otp', { email, otp });
+    if (data.user && data.accessToken) saveSession(data.user, data.accessToken, data.refreshToken);
     return data;
   };
 
@@ -73,7 +80,7 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider value={{
       user, accounts, activeId, loading,
-      login, register, logout, switchAccount, updateUser,
+      login, register, verifyEmail, logout, switchAccount, updateUser,
     }}>
       {children}
     </AuthContext.Provider>

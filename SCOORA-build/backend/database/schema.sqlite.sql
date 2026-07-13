@@ -192,3 +192,16 @@ CREATE TABLE IF NOT EXISTS notifications (
     is_read BOOLEAN DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- User Settings
+CREATE TABLE IF NOT EXISTS user_settings (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    user_id TEXT UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_email BOOLEAN DEFAULT 1,
+    notification_push BOOLEAN DEFAULT 1,
+    notification_sms BOOLEAN DEFAULT 0,
+    privacy_profile TEXT DEFAULT 'public',
+    privacy_messages TEXT DEFAULT 'everyone',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);

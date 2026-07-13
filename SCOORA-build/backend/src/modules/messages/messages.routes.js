@@ -1,9 +1,19 @@
 const router = require('express').Router();
 const db = require('../../config/database');
 const { authenticate } = require('../../middleware/auth.middleware');
+const { validate } = require('../../middleware/validate.middleware');
+const Joi = require('joi');
+
+const createConversationSchema = Joi.object({
+  otherId: Joi.string().required(),
+});
+
+const sendMessageSchema = Joi.object({
+  content: Joi.string().min(1).max(2000).required(),
+});
 
 // Get or create conversation
-router.post('/conversations', authenticate, async (req, res, next) => {
+router.post('/conversations', authenticate, validate(createConversationSchema), async (req, res, next) => {
   try {
     const { otherId } = req.body;
     const userId = req.user.id;
@@ -53,7 +63,7 @@ router.get('/conversations/:id/messages', authenticate, async (req, res, next) =
 });
 
 // Send message
-router.post('/conversations/:id/messages', authenticate, async (req, res, next) => {
+router.post('/conversations/:id/messages', authenticate, validate(sendMessageSchema), async (req, res, next) => {
   try {
     const { content } = req.body;
     const { rows } = await db.query(

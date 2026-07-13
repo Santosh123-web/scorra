@@ -1,12 +1,13 @@
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const db = require('../config/database');
+const { AppError } = require('./errorHandler.middleware');
 
 const authenticate = async (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
-            return res.status(401).json({ error: 'Access denied. No token provided.' });
+            return next(new AppError('Access denied. No token provided.', 401));
         }
 
         const token = authHeader.split(' ')[1];
@@ -18,17 +19,17 @@ const authenticate = async (req, res, next) => {
         );
 
         if (rows.length === 0) {
-            return res.status(401).json({ error: 'User not found.' });
+            return next(new AppError('User not found.', 401));
         }
 
         req.user = rows[0];
         next();
     } catch (err) {
         if (err.name === 'TokenExpiredError') {
-            return res.status(401).json({ error: 'Token expired.', code: 'TOKEN_EXPIRED' });
+            return next(new AppError('Token expired.', 401));
         }
         if (err.name === 'JsonWebTokenError') {
-            return res.status(401).json({ error: 'Invalid token.' });
+            return next(new AppError('Invalid token.', 401));
         }
         next(err);
     }

@@ -67,7 +67,7 @@ export default function ForgotPassword() {
                 <div className="input-group">
                   <Mail size={15} className="input-icon" />
                   <input type="email" placeholder="you@example.com" value={email}
-                    onChange={e => setEmail(e.target.value)} required />
+                    onChange={e => setEmail(e.target.value)} required autoComplete="email" />
                 </div>
               </div>
               <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', height: 44 }}>
@@ -85,7 +85,7 @@ export default function ForgotPassword() {
               <div className="form-group">
                 <label className="form-label">New Password</label>
                 <input type="password" placeholder="Min 8 characters" value={newPassword}
-                  onChange={e => setNewPassword(e.target.value)} minLength={8} required />
+                  onChange={e => setNewPassword(e.target.value)} minLength={8} required autoComplete="new-password" />
               </div>
               <button type="submit" className="btn btn-primary" disabled={loading || newPassword.length < 8}
                 style={{ width: '100%', height: 44 }}>

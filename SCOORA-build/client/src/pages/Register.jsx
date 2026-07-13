@@ -40,6 +40,7 @@ export default function Register() {
     setLoading(true);
     try {
       await register(form);
+      toast('Account created. Check your email for the 6-digit code.', 'success');
       navigate('/verify-otp', { state: { email: form.email, next: '/' } });
     } catch (err) {
       const msg = err.response?.data?.error || 'Registration failed';
@@ -76,7 +77,7 @@ export default function Register() {
           ))}
         </div>
 
-        <div className="step-card card" style={{ padding: '28px 24px' }}>
+        <form className="step-card card" style={{ padding: '28px 24px' }} onSubmit={e => e.preventDefault()}>
           {/* Step 1: Role */}
           {step === 1 && (
             <div>
@@ -119,7 +120,7 @@ export default function Register() {
                 <label className="form-label">Username *</label>
                 <div className="input-group">
                   <span className="input-icon" style={{ fontSize: 13, color: 'var(--text-3)' }}>@</span>
-                  <input placeholder="janedoe" value={form.username} onChange={e => set('username', e.target.value.toLowerCase().replace(/[^a-z0-9]/g,''))} />
+                  <input placeholder="janedoe" value={form.username} onChange={e => set('username', e.target.value.toLowerCase().replace(/[^a-z0-9]/g,''))} autoComplete="username" />
                 </div>
                 {form.username && form.username.length > 0 && form.username.length < 3 && (
                   <p style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>Username must be at least 3 characters</p>
@@ -129,7 +130,7 @@ export default function Register() {
                 <label className="form-label">Email *</label>
                 <div className="input-group">
                   <Mail size={15} className="input-icon" />
-                  <input type="email" placeholder="you@example.com" value={form.email} onChange={e => set('email', e.target.value)} />
+                  <input type="email" placeholder="you@example.com" value={form.email} onChange={e => set('email', e.target.value)} autoComplete="email" />
                 </div>
               </div>
               <div className="form-group">
@@ -160,8 +161,14 @@ export default function Register() {
                 <label className="form-label">Password *</label>
                 <div className="input-group" style={{ position: 'relative' }}>
                   <Lock size={15} className="input-icon" />
-                  <input type={showPass ? 'text' : 'password'} placeholder="Min 8 characters" value={form.password}
-                    onChange={e => set('password', e.target.value)} style={{ paddingRight: 44 }} />
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    placeholder="Min 8 chars, include letters & numbers"
+                    value={form.password}
+                    onChange={e => set('password', e.target.value)}
+                    style={{ paddingRight: 44 }}
+                    autoComplete="new-password"
+                  />
                   <button type="button" onClick={() => setShowPass(s => !s)}
                     style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)' }}>
                     {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -169,8 +176,12 @@ export default function Register() {
                 </div>
                 {form.password && (
                   <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-                    {['Length', 'Uppercase', 'Number'].map((req, i) => {
-                      const checks = [form.password.length >= 8, /[A-Z]/.test(form.password), /\d/.test(form.password)];
+                    {['Length (8+)', 'Letter', 'Number'].map((req, i) => {
+                      const checks = [
+                        form.password.length >= 8,
+                        /[A-Za-z]/.test(form.password),
+                        /\d/.test(form.password),
+                      ];
                       return <span key={req} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20,
                         background: checks[i] ? 'rgba(34,211,160,0.12)' : 'var(--surface2)',
                         color: checks[i] ? 'var(--green)' : 'var(--text-3)' }}>{req}</span>;
@@ -192,7 +203,7 @@ export default function Register() {
                   <ChevronLeft size={16} /> Back
                 </button>
                 <button className="btn btn-primary"
-                  disabled={!form.password || form.password.length < 8 || loading}
+                  disabled={!form.password || !(/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(form.password)) || loading}
                   onClick={handleSubmit} style={{ flex: 2 }}>
                   {loading ? <span className="spinner" /> : 'Create Account'}
                 </button>
@@ -203,7 +214,7 @@ export default function Register() {
               </p>
             </div>
           )}
-        </div>
+        </form>
 
         <div style={{ textAlign: 'center', marginTop: 20, fontSize: 13, color: 'var(--text-3)' }}>
           Already have an account?{' '}

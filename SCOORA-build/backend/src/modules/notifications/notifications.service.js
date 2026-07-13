@@ -14,9 +14,14 @@ const getNotifications = async (userId, page = 1, limit = 30) => {
   return rows;
 };
 
-const markRead = async (userId, notifId) => {
-  if (notifId) await db.query('UPDATE notifications SET is_read=true WHERE id=$1 AND user_id=$2', [notifId, userId]);
-  else await db.query('UPDATE notifications SET is_read=true WHERE user_id=$1', [userId]);
+const markRead = async (userId, notifId, notifIds = []) => {
+  if (notifId) notifIds = [notifId];
+  if (notifIds.length > 0) {
+    const params = notifIds.map((_, i) => `$${i + 2}`).join(',');
+    await db.query(`UPDATE notifications SET is_read=true WHERE user_id=$1 AND id IN (${params})`, [userId, ...notifIds]);
+  } else {
+    await db.query('UPDATE notifications SET is_read=true WHERE user_id=$1', [userId]);
+  }
   return { message: 'Marked as read' };
 };
 

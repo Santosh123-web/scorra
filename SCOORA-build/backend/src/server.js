@@ -10,6 +10,7 @@ const path = require('path');
 const env = require('./config/env');
 const { globalLimiter } = require('./middleware/rateLimiter.middleware');
 const { errorHandler, notFound } = require('./middleware/errorHandler.middleware');
+const { sanitize } = require('./middleware/sanitize.middleware');
 
 // Route imports
 const authRoutes = require('./modules/auth/auth.routes');
@@ -31,11 +32,16 @@ app.set('io', io);
 
 // ── Core Middleware ───────────────────────────────────────────
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
+app.use(cors({
+  origin: env.CLIENT_URL.split(',').map(o => o.trim()),
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+}));
 app.use(compression());
 app.use(hpp());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(sanitize);
 if (env.isDev()) app.use(morgan('dev'));
 
 // ── Rate Limiting ─────────────────────────────────────────────
@@ -54,6 +60,51 @@ app.use('/api/notifications', notificationsRoutes);
 // ── Health Check ──────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', env: env.NODE_ENV, timestamp: new Date().toISOString() });
+});
+
+// ── Achievements CRUD (stored as JSON in athlete_profiles) ────
+const db = require('./config/database');
+const { authenticate } = require('./middleware/auth.middleware');
+
+app.get('/api/achievements/:userId', async (req, res, next) => {
+  try {
+    const { rows } = await db.query('SELECT achievements FROM athlete_profiles WHERE user_id=$1', [req.params.userId]);
+    const list = rows.length > 0 && rows[0].achievements ? JSON.parse(rows[0].achievements) : [];
+    res.json(list);
+  } catch(e) { next(e); }
+});
+
+app.post('/api/achievements', authenticate, async (req, res, next) => {
+  try {
+    const { title, place, organization, date, description } = req.body;
+    const { rows } = await db.query('SELECT achievements FROM athlete_profiles WHERE user_id=$1', [req.user.id]);
+    const list = rows.length > 0 && rows[0].achievements ? JSON.parse(rows[0].achievements) : [];
+    const item = { id: Date.now().toString(), title, place, organization, date, description };
+    list.push(item);
+    await db.query('UPDATE athlete_profiles SET achievements=$1 WHERE user_id=$2', [JSON.stringify(list), req.user.id]);
+    res.status(201).json(list);
+  } catch(e) { next(e); }
+});
+
+app.put('/api/achievements/:id', authenticate, async (req, res, next) => {
+  try {
+    const { title, place, organization, date, description } = req.body;
+    const { rows } = await db.query('SELECT achievements FROM athlete_profiles WHERE user_id=$1', [req.user.id]);
+    let list = rows.length > 0 && rows[0].achievements ? JSON.parse(rows[0].achievements) : [];
+    list = list.map(a => a.id === req.params.id ? { ...a, title, place, organization, date, description } : a);
+    await db.query('UPDATE athlete_profiles SET achievements=$1 WHERE user_id=$2', [JSON.stringify(list), req.user.id]);
+    res.json(list);
+  } catch(e) { next(e); }
+});
+
+app.delete('/api/achievements/:id', authenticate, async (req, res, next) => {
+  try {
+    const { rows } = await db.query('SELECT achievements FROM athlete_profiles WHERE user_id=$1', [req.user.id]);
+    let list = rows.length > 0 && rows[0].achievements ? JSON.parse(rows[0].achievements) : [];
+    list = list.filter(a => a.id !== req.params.id);
+    await db.query('UPDATE athlete_profiles SET achievements=$1 WHERE user_id=$2', [JSON.stringify(list), req.user.id]);
+    res.json(list);
+  } catch(e) { next(e); }
 });
 
 // ── Legal / App Store URLs ────────────────────────────────────

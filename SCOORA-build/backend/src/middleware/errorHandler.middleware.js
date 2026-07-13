@@ -9,6 +9,10 @@ class AppError extends Error {
 
 const errorHandler = (err, req, res, next) => {
   let { statusCode = 500, message } = err;
+  if (err.message && err.message.includes('UNIQUE constraint failed')) {
+    statusCode = 409;
+    message = 'Record already exists';
+  }
   if (!err.isOperational) {
     console.error('UNHANDLED ERROR:', err);
     if (err.stack) console.error(err.stack);

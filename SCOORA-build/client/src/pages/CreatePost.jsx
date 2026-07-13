@@ -81,7 +81,7 @@ export default function CreatePost() {
       files.forEach(f => formData.append('media', f));
       await api.post('/posts', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
       toast('Post created!', 'success');
-      setTimeout(() => navigate('/'), 800);
+      setTimeout(() => navigate(-1), 800);
     } catch (err) {
       toast(err.response?.data?.error || 'Failed to create post', 'error');
     } finally { setLoading(false); }

@@ -39,5 +39,17 @@ const deleteAccount = async (req, res, next) => {
     res.json({ message: 'Account deleted successfully' });
   } catch(e){next(e);}
 };
+const getSettings = async (req, res, next) => {
+  try { res.json(await usersService.getSettings(req.user.id)); } catch(e){next(e);}
+};
+const updateSettings = async (req, res, next) => {
+  try { res.json(await usersService.updateSettings(req.user.id, req.body)); } catch(e){next(e);}
+};
+const changeEmail = async (req, res, next) => {
+  try { res.json(await usersService.changeEmail(req.user.id, req.body.newEmail)); } catch(e){next(e);}
+};
 
-module.exports = { getProfile, updateProfile, followUser, unfollowUser, getFollowers, getFollowing, searchUsers, getSuggestions, completeOnboarding, deleteAccount };
+module.exports = {
+  getProfile, updateProfile, followUser, unfollowUser, getFollowers, getFollowing,
+  searchUsers, getSuggestions, completeOnboarding, deleteAccount, getSettings, updateSettings, changeEmail
+};

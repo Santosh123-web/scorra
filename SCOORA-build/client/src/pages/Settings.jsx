@@ -79,7 +79,7 @@ export default function Settings() {
     <div className="settings-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderBottom: '1px solid var(--border)', opacity: 0 }}>
       <div style={{ color: 'var(--text-3)', flexShrink: 0 }}>{icon}</div>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 14, fontWeight: 500 }}>{label}</div>
+        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{label}</div>
         {sub && <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 1 }}>{sub}</div>}
       </div>
       <button onClick={() => onChange(!value)} style={{
@@ -131,8 +131,8 @@ export default function Settings() {
                   <img src={acc.user?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(acc.user?.full_name || 'U')}&background=162040&color=3d8bff`}
                     className="avatar" style={{ width: 40, height: 40 }} alt="" />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{acc.user?.full_name}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-3)' }}>@{acc.user?.username}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{acc.user?.full_name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--cyan)' }}>@{acc.user?.username}</div>
                   </div>
                   {acc.user?.id === activeId && (
                     <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--green)', flexShrink: 0 }} />
@@ -196,7 +196,7 @@ export default function Settings() {
                 <div key={f.key} className="form-group">
                   <label className="form-label">{f.label}</label>
                   <input type="password" placeholder="••••••••" value={passForm[f.key]}
-                    onChange={e => setPassForm(p => ({ ...p, [f.key]: e.target.value }))} required minLength={f.key !== 'currentPassword' ? 8 : undefined} />
+                    onChange={e => setPassForm(p => ({ ...p, [f.key]: e.target.value }))} required minLength={f.key !== 'currentPassword' ? 8 : undefined} autoComplete={f.key === 'currentPassword' ? 'current-password' : 'new-password'} />
                 </div>
               ))}
               <div style={{ height: 4 }} />
